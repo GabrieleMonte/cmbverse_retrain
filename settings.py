@@ -43,6 +43,9 @@ BASE = {
     'lensing': 'yes',
     'non_linear': 'halofit',  # HMcode-2020 returns NaN at corners with Omega_Lambda = 0
     'l_max_scalars': 6000,  # above ELL_MAX: lensing mixes in power from higher ell
+    # The default fast lensing jumps by up to tens of percent in TT above ell = 2500, for rounding-
+    # level changes of the input, mostly at high H0
+    'accurate_lensing': 1,
     'P_k_max_1/Mpc': 30.0,  # needed for halofit to converge at high ell
     'k_pivot': 0.05,  # 1/Mpc
 }

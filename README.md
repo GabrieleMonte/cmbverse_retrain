@@ -8,6 +8,7 @@ activation, as in CONNECT (Nygaard et al., arXiv:2205.15726).
 | | Deployed | Here |
 |---|---|---|
 | Lensing | linear, `l_max_scalars = 4030` | halofit, `l_max_scalars = 6000`, `P_k_max = 30/Mpc` |
+| Lensing method | CLASS default (fast) | `accurate_lensing = 1` |
 | Multipoles | 115 or 123, spacing 100 above 2500 | 146, spacing 40 above 2476, every ell to 31 |
 | Failed CLASS runs | went into the training set | detected and rerun, up to 3 times |
 | Split | corners mostly never trained on | fixed random 80/10/10 |
@@ -109,8 +110,10 @@ CLASS settings in `settings.py`. Inputs and derived parameters keep their presen
 
 ## Known limits
 
-- Above ell = 2500 and for H0 > 100 or so, CLASS itself is not fully stable: tiny parameter changes
-  can move TT by several percent.
+- With these settings CLASS agrees with a more precise run (`l_max_scalars = 8000`) to 0.3% or better
+  in TT and EE at the nine models tested, including H0 = 130-168 and three box corners. With the
+  default fast lensing, TT was off by up to 29% above ell = 2500 at H0 = 130.
+- The 2,000-model pilot was run before `accurate_lensing` was added.
 - TE is trained on absolute values, so it is less accurate for small A_s.
 - The B-mode table on the tensor page is not made here. It uses HMcode-2020, not halofit. HMcode
   cannot be used for the training set: it returned NaN at 9 of the 44 box corners tested, all with
