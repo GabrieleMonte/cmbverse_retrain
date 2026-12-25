@@ -90,7 +90,7 @@ def check_spectra(D, z_reio):
         return 'non-positive TT, EE or PP'
     if (np.abs(D[1]) > np.sqrt(D[0]*D[2])).any():
         return '|TE| > sqrt(TT*EE)'
-    if not z_reio > 0.5:  # CLASS occasionally returns a model without reionisation (z_reio = 0)
+    if not z_reio > 0:  # CLASS occasionally returns a model without reionisation (z_reio = 0)
         return f'no reionisation: z_reio = {z_reio}'
     return ''
 

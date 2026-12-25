@@ -91,4 +91,6 @@ its modules need. Convert them with tensorflowjs 4.15.0, in its own environment.
 - Above ell = 2500 and for H0 > 100 or so, CLASS itself is not fully stable: tiny parameter changes
   can move TT by several percent.
 - TE is trained on absolute values, so it is less accurate for small A_s.
-- The B-mode table on the tensor page is not made here. It uses HMcode-2020, not halofit.
+- The B-mode table on the tensor page is not made here. It uses HMcode-2020, not halofit. HMcode
+  cannot be used for the training set: it returned NaN at 9 of the 44 box corners tested, all with
+  Omega_Lambda = 0. Halofit worked at all 64.

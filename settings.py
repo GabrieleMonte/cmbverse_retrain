@@ -41,7 +41,7 @@ NODES = np.unique(np.r_[
 BASE = {
     'output': 'tCl,lCl,pCl,mPk',
     'lensing': 'yes',
-    'non_linear': 'halofit',
+    'non_linear': 'halofit',  # HMcode-2020 returns NaN at corners with Omega_Lambda = 0
     'l_max_scalars': 6000,  # above ELL_MAX: lensing mixes in power from higher ell
     'P_k_max_1/Mpc': 30.0,  # needed for halofit to converge at high ell
     'k_pivot': 0.05,  # 1/Mpc
