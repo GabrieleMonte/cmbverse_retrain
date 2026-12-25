@@ -1,0 +1,8 @@
+# Two-hour test on 2 nodes (6 GPUs): time per epoch, and Adam against CONNECT's AMSGrad.
+# The Adam runs are the real seed-1 runs; the production job continues them.
+lcdm tt --seed 1
+lcdm te --seed 1
+lcdm ee --seed 1
+lcdm tt --seed 1 --optimizer amsgrad --tag _amsgrad
+lcdm te --seed 1 --optimizer amsgrad --tag _amsgrad
+lcdm ee --seed 1 --optimizer amsgrad --tag _amsgrad

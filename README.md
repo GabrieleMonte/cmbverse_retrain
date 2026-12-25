@@ -1,0 +1,94 @@
+# CMBverse emulators: data generation and training
+
+Retrains every CMBverse network from new CLASS spectra. Each network is 6 x 512 with the Alsing
+activation, as in CONNECT (Nygaard et al., arXiv:2205.15726).
+
+## What changed from the deployed networks
+
+| | Deployed | Here |
+|---|---|---|
+| Lensing | linear, `l_max_scalars = 4030` | halofit, `l_max_scalars = 6000`, `P_k_max = 30/Mpc` |
+| Multipoles | 115 or 123, spacing 100 above 2500 | 146, spacing 40 above 2476, every ell to 31 |
+| Failed CLASS runs | went into the training set | detected and rerun, up to 3 times |
+| Split | corners mostly never trained on | fixed random 80/10/10 |
+| Optimizer | AMSGrad, epsilon = 1e-4, max-norm 5 | Adam, epsilon = 1e-7, no max-norm |
+| Learning rate | constant 1e-4 | 1e-4, 1e-5, 1e-6 |
+| Stop | fixed number of epochs | smoothed validation loss gains < 3% in 1000 epochs |
+| Kept epoch | lowest training loss | lowest validation loss |
+| Derived parameters | extra outputs of the TT network | own network, joined to TT at export |
+
+Unchanged: parameter ranges, number of models, network size, loss, batch size, gradient clipping.
+
+## Steps on TACC (Lonestar6)
+
+Run everything from this folder. If you have several allocations, add `-A <project>` to `sbatch`.
+
+**1. Install** (once, about 15 minutes)
+
+    idev -p gpu-a100-dev -N 1 -n 1 -t 01:00:00
+    bash jobs/setup.sh
+
+It must end with `1 GPU` or more, `GPU compilation: ok, True` and `installation ok`. The environment
+goes to `$WORK/cmbverse_env`, all results to `$SCRATCH/cmbverse`. Both can be changed in
+`jobs/env.sh`. TACC deletes old files on `$SCRATCH`, so copy the results you want to keep.
+
+**2. Test the CLASS job on one node**
+
+    sbatch -N 1 -n 1 jobs/generate.slurm lcdm_test
+
+Look at `cmb_class.<job>.out`: it prints seconds per model and the time left. The node-hours for the
+full set are `340000 * (s/model) / 128 / 3600`.
+
+**3. Generate all spectra**
+
+    sbatch jobs/generate.slurm lcdm
+    sbatch jobs/generate.slurm geo matter neutrino mnu geo_test matter_test neutrino_test mnu_test
+
+Submit the same line again until every task prints `COMPLETE`.
+
+**4. Merge**
+
+    sbatch jobs/merge.slurm lcdm geo matter neutrino mnu lcdm_test geo_test matter_test neutrino_test mnu_test
+
+This lists every model that needed a retry, and stops if any are missing.
+
+**5. Two-hour training test**
+
+    sbatch -p gpu-a100-dev -N 2 -n 6 -t 02:00:00 jobs/train.slurm jobs/tasks_test.txt
+
+Compare `val` for Adam and AMSGrad at the same epoch in `$SCRATCH/cmbverse/logs/`. The logs also give
+seconds per epoch. If Adam is worse, add `--optimizer amsgrad` to the lines of `tasks_all.txt`.
+
+**6. Train everything**
+
+    sbatch jobs/train.slurm jobs/tasks_all.txt
+
+Submit again if the job ends before every network is `DONE`. Finished networks are skipped and the
+others continue where they stopped.
+
+**7. Evaluate and export** (in an idev session, after `source jobs/env.sh`)
+
+    python evaluate.py
+    python export.py
+
+`evaluate.py` compares each network with independent CLASS runs, with the 64 corners reported
+separately. `export.py` writes the models for the website, and the multipoles and output slices that
+its modules need. Convert them with tensorflowjs 4.15.0, in its own environment.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `settings.py` | CLASS settings, multipoles, and the parameter set of every page |
+| `generate_data.py`, `merge_data.py` | CLASS runs and the training files |
+| `emulator.py`, `train.py`, `run_queue.py` | the network, its training, and the multi-GPU queue |
+| `evaluate.py`, `export.py` | accuracy tests and website models |
+| `check_install.py` | compares CLASS with reference spectra and tests the GPU |
+| `generate_pilot.py`, `check_pilot.py` | the 2,000-model pilot (Mac) |
+
+## Known limits
+
+- Above ell = 2500 and for H0 > 100 or so, CLASS itself is not fully stable: tiny parameter changes
+  can move TT by several percent.
+- TE is trained on absolute values, so it is less accurate for small A_s.
+- The B-mode table on the tensor page is not made here. It uses HMcode-2020, not halofit.
