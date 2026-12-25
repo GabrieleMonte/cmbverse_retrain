@@ -13,7 +13,8 @@ import numpy as np
 import generate_data as gen
 import settings as st
 
-MAX_DIFF = 0.1  # % allowed on D_ell up to ell = 2500
+# Rounding differences between machines alone can move EE by about 0.12% (see README)
+MAX_DIFF = 0.2  # % allowed on D_ell up to ell = 2500
 REFERENCE = st.ROOT/'tables'/'reference.npz'
 
 current = {}

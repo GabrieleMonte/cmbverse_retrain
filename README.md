@@ -113,6 +113,8 @@ CLASS settings in `settings.py`. Inputs and derived parameters keep their presen
 - With these settings CLASS agrees with a more precise run (`l_max_scalars = 8000`) to 0.3% or better
   in TT and EE at the nine models tested, including H0 = 130-168 and three box corners. With the
   default fast lensing, TT was off by up to 29% above ell = 2500 at H0 = 130.
+- A smaller jump remains: rounding-level changes of the input can move EE by about 0.12% and TT by
+  0.04% (largest near ell = 800-1000 in EE). This is a few percent of cosmic variance.
 - The 2,000-model pilot was run before `accurate_lensing` was added.
 - TE is trained on absolute values, so it is less accurate for small A_s.
 - The B-mode table on the tensor page is not made here. It uses HMcode-2020, not halofit. HMcode
