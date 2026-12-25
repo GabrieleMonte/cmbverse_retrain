@@ -73,7 +73,28 @@ others continue where they stopped.
 
 `evaluate.py` compares each network with independent CLASS runs, with the 64 corners reported
 separately. `export.py` writes the models for the website, and the multipoles and output slices that
-its modules need. Convert them with tensorflowjs 4.15.0, in its own environment.
+its modules need.
+
+**8. Convert for the website** (on any machine, in a separate environment with these exact versions)
+
+    python3 -m venv ~/tfjs-convert-env && source ~/tfjs-convert-env/bin/activate
+    pip install "setuptools<81" tensorflow==2.15.1 tensorflow-decision-forests==1.8.1 \
+        tensorflowjs==4.15.0 jax==0.4.20 jaxlib==0.4.20
+    tensorflowjs_converter --input_format=tf_saved_model --output_format=tfjs_graph_model \
+        export/lcdm_tt CMBverse/emulator/<new folder>
+
+Repeat for each folder in `export/`. Each `emulator/cmb-emulator-*.js` module on the site then needs
+the `ell` list and `perModel` slices from `<scheme>_meta.json`, and each page the new model paths.
+The stored reference curves in `emulator/data/` use linear lensing, so they must be remade with the
+CLASS settings in `settings.py`. Inputs and derived parameters keep their present order:
+
+| Dataset | Site module | Models it replaces |
+|---|---|---|
+| `lcdm` | `cmb-emulator-separate.js` | `sep_{tt,te,ee}_5000ep` |
+| `geo` | `cmb-emulator-geo.js` | `sep_{tt,te,ee}_curv` |
+| `matter` | `cmb-emulator-matter.js` | `sep_{tt,te,ee}_matter` |
+| `neutrino` | `cmb-emulator-neutrino.js` | `sep_{tt,te,ee}_neutrino` |
+| `mnu` | `cmb-emulator-mnu.js` | `sep_{tt,ee,pp}_mnu_reparam` |
 
 ## Files
 
