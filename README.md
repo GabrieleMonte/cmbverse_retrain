@@ -24,21 +24,38 @@ Unchanged: parameter ranges, number of models, network size, loss, batch size, g
 
 Run everything from this folder. If you have several allocations, add `-A <project>` to `sbatch`.
 
-**1. Install** (once, about 15 minutes)
+**1. Set up** (once)
 
-    idev -p gpu-a100-dev -N 1 -n 1 -t 01:00:00
-    bash jobs/setup.sh
+The jobs use the CLASS and TensorFlow 2.13.1 already in `~/.local` for Python 3.9, with two additions:
 
-It must end with `1 GPU` or more, `GPU compilation: ok, True` and `installation ok`. The environment
-goes to `$WORK/cmbverse_env`, all results to `$SCRATCH/cmbverse`. Both can be changed in
-`jobs/env.sh`. TACC deletes old files on `$SCRATCH`, so copy the results you want to keep.
+    mkdir class_vanilla
+    ln -s $WORK/class_default/python/build/lib.linux-x86_64-cpython-39/classy_default.cpython-39-x86_64-linux-gnu.so \
+        class_vanilla/classy.cpython-39-x86_64-linux-gnu.so
+    module load python3
+    python3 -m pip install --no-deps --no-cache-dir --target $WORK/cmbverse_cudnn nvidia-cudnn-cu11==8.6.0.163
+
+The link makes `import classy` load unmodified CLASS v3.3.0; the `classy` in `~/.local` is the
+`class_fDE` build. TensorFlow 2.13 needs cuDNN 8.6 or newer: TACC's module is 8.2 and the copy in
+`~/.local` is incomplete. Then check on a GPU node:
+
+    sbatch -p gpu-a100-dev -N 1 -n 1 -t 00:15:00 --wrap "source jobs/env.sh; python3 check_install.py"
+
+It must end with `3 GPU`, `GPU compilation: ok, True` and `installation ok` (it did on 2026-12-25;
+the `AtomicFunction.__del__` message after it is harmless). All results go to `$SCRATCH/cmbverse`,
+which can be changed in `jobs/env.sh`. TACC deletes old files on `$SCRATCH`, so copy the results you
+want to keep.
+
+`bash jobs/setup.sh` instead builds a separate environment in `$WORK/cmbverse_env` (TensorFlow
+2.15.1, classy 3.3.4.0), which the jobs use if it exists. It has not been run on TACC.
 
 **2. Test the CLASS job on one node**
 
     sbatch -N 1 -n 1 jobs/generate.slurm lcdm_test
 
-Look at `cmb_class.<job>.out`: it prints seconds per model and the time left. The node-hours for the
-full set are `340000 * (s/model) / 128 / 3600`.
+Look at `cmb_class.<job>.out`: it prints seconds per model and the time left. Each CLASS run needs
+4.0 GB, so a node runs 32 at once with 4 threads each (`CLASS_THREADS` in `jobs/generate.slurm`),
+not 128. The node-hours for `lcdm` are `340000 * (s/model) / 32 / 3600`. Measured: 6.4 s/model,
+4,064 models in 13.8 minutes, so about 19 node-hours for `lcdm` and 28 for all datasets.
 
 **3. Generate all spectra**
 
@@ -69,8 +86,8 @@ others continue where they stopped.
 
 **7. Evaluate and export** (in an idev session, after `source jobs/env.sh`)
 
-    python evaluate.py
-    python export.py
+    python3 evaluate.py
+    python3 export.py
 
 `evaluate.py` compares each network with independent CLASS runs, with the 64 corners reported
 separately. `export.py` writes the models for the website, and the multipoles and output slices that

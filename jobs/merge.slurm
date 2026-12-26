@@ -7,4 +7,4 @@
 #SBATCH -o cmb_merge.%j.out
 # Merge finished datasets: sbatch jobs/merge.slurm <dataset> [<dataset> ...]
 source jobs/env.sh
-python merge_data.py "$@"
+python3 merge_data.py "$@"

@@ -17,7 +17,9 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import get_context
 
-N_THREADS = int(os.environ.get('CLASS_THREADS', 1))  # one thread per CLASS run is most efficient
+# One thread per CLASS run is most efficient, but each run needs 4.0 GB: raise CLASS_THREADS when
+# cores x 4 GB is more than the memory of the node (jobs/generate.slurm does)
+N_THREADS = int(os.environ.get('CLASS_THREADS', 1))
 os.environ['OMP_NUM_THREADS'] = str(N_THREADS)  # must be set before classy is imported
 
 import numpy as np
@@ -69,6 +71,35 @@ def run_class(params, names):
     return D, der
 
 
+def run_class_isolated(params, names):
+    """run_class in a child process, so that a hard CLASS crash fails one model and not the job.
+
+    One neutrino model in 50,000 gave a segmentation fault that a change of 1e-6 in N_ur removed.
+    """
+    recv, send = get_context('fork').Pipe(duplex=False)
+
+    def child():
+        try:
+            send.send((True, run_class(params, names)))
+        except Exception as err:  # reported to the parent, which raises it again
+            send.send((False, str(err)))
+
+    process = get_context('fork').Process(target=child)
+    process.start()
+    send.close()  # the parent's copy, so that recv() ends if the child dies
+    try:
+        ok, result = recv.recv()
+    except EOFError:
+        process.join()
+        raise RuntimeError(f'CLASS crashed hard (exit code {process.exitcode})') from None
+    finally:
+        recv.close()
+    process.join()
+    if not ok:
+        raise RuntimeError(result)
+    return result
+
+
 def run_model(dataset, row):
     """Run one model with checks and retries. Returns a dict with fixed keys."""
     names = st.SCHEMES[st.split_name(dataset)[0]]['derived']
@@ -77,7 +108,7 @@ def run_model(dataset, row):
     messages = []
     for attempt in range(1, MAX_ATTEMPTS+1):
         try:
-            D, der = run_class(params, names)
+            D, der = run_class_isolated(params, names)
             problem = check_model(D, der, params)
         except Exception as err:  # per-model boundary: record it and carry on
             problem = f'CLASS error: {str(err)[-300:]}'

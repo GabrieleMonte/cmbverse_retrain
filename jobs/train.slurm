@@ -9,4 +9,4 @@
 # One task per GPU (-n = 3 x -N). Submit again to continue.
 source jobs/env.sh
 export GPUS_PER_NODE=3
-ibrun python run_queue.py ${1:-jobs/tasks_all.txt}
+ibrun python3 run_queue.py ${1:-jobs/tasks_all.txt}
