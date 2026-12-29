@@ -17,6 +17,8 @@ activation, as in CONNECT (Nygaard et al., arXiv:2205.15726).
 | Stop | fixed number of epochs | smoothed validation loss gains < 3% in 1000 epochs |
 | Kept epoch | lowest training loss | lowest validation loss |
 | Derived parameters | extra outputs of the TT network | own network, joined to TT at export |
+| Fixed derived parameters | outputs of the network | returned as the constant (relative spread below 1e-5) |
+| Arithmetic | not recorded | full single precision: TensorFloat-32, the A100 default, is turned off |
 
 Unchanged: parameter ranges, number of models, network size, loss, batch size, gradient clipping.
 
@@ -77,17 +79,28 @@ This lists every model that needed a retry, and stops if any are missing.
 Compare `val` for Adam and AMSGrad at the same epoch in `$SCRATCH/cmbverse/logs/`. The logs also give
 seconds per epoch. If Adam is worse, add `--optimizer amsgrad` to the lines of `tasks_all.txt`.
 
+Result: Adam was better in all three. Final validation loss for TT, TE, EE: 2.2e-4, 6.4e-4, 2.1e-4
+with Adam and 6.8e-4, 1.4e-3, 1.1e-3 with AMSGrad, so `tasks_all.txt` was left as it is. One epoch
+of an `lcdm` network takes 0.25 s on one A100.
+
 **6. Train everything**
 
     sbatch jobs/train.slurm jobs/tasks_all.txt
 
 Submit again if the job ends before every network is `DONE`. Finished networks are skipped and the
-others continue where they stopped.
+others continue where they stopped. All 26 networks took 56 minutes on 4 nodes; the longest single
+network (`lcdm te`) also took 56 minutes.
+These times, the step 5 result and the accuracy numbers under "Known limits" are from the first
+training (Dec 28-29, 2026), which ran in the GPU's default reduced precision. All networks were
+then retrained in full precision, where an epoch takes about 50% longer.
 
-**7. Evaluate and export** (in an idev session, after `source jobs/env.sh`)
+**7. Evaluate and export** (after `source jobs/env.sh`)
 
     python3 evaluate.py
     python3 export.py
+
+Both finish in under a minute without a GPU. On a login node, which allows few threads, first run
+`export TF_NUM_INTRAOP_THREADS=2 TF_NUM_INTEROP_THREADS=2 CUDA_VISIBLE_DEVICES=`.
 
 `evaluate.py` compares each network with independent CLASS runs, with the 64 corners reported
 separately. `export.py` writes the models for the website, and the multipoles and output slices that
@@ -133,6 +146,23 @@ CLASS settings in `settings.py`. Inputs and derived parameters keep their presen
 - A smaller jump remains: rounding-level changes of the input can move EE by about 0.12% and TT by
   0.04% (largest near ell = 800-1000 in EE). This is a few percent of cosmic variance.
 - The 2,000-model pilot was run before `accurate_lensing` was added.
+- The home-page TE network is fitted to TE itself, not to a logarithm, so models with a small
+  amplitude are fitted less well. As a fraction of the model's own largest |TE|, the largest error
+  is 0.07% (median) and 0.6% (worst) for uniform test models, and 1.2% and 25% at the 64 corners.
+  372 of the 4,064 test models, nearly all with ln(10^10 A_s) below 1.65, are off by more than
+  five cosmic variances at some multipole.
+- In the `lcdm` derived parameters, the percent error of Omega_Lambda is meaningless near
+  Omega_Lambda = 0; the median error is 0.006%.
+- The `mnu` derived parameters are fitted less closely than the data allow: sigma8 is off by 0.02%
+  (median) and 0.27% (worst, at M_nu = 0), while the CLASS values scatter by less than 0.001%.
+  That set has 9,599 training models, so an epoch is 18 steps against 78 or more elsewhere.
+- One `lcdm` model passed every check in `generate_data.py` and is still wrong: row 35 of the draw,
+  inputs [0.0271, -4.908, 0.5934, 3.3395, 0.8461, 0.1182]. Halofit is unstable there (PP at
+  ell = 4030 is 3e-12, against 3e-21 for its neighbours; an input change of 1e-7 gives a different
+  wrong answer). `merge_data.py` drops it by name (`WRONG`). No other training or test model of
+  any page is missed by its network by more than 10% above ell = 30, bar one `lcdm` test model at
+  13% in EE. CLASS is not reliable near that point (log10 omega_cdm below about -4.8), whatever the
+  networks return there.
 - TE is trained on absolute values, so it is less accurate for small A_s.
 - The B-mode table on the tensor page is not made here. It uses HMcode-2020, not halofit. HMcode
   cannot be used for the training set: it returned NaN at 9 of the 44 box corners tested, all with

@@ -25,29 +25,46 @@ log_dir.mkdir(parents=True, exist_ok=True)
 lock_dir.mkdir(parents=True, exist_ok=True)
 
 
-def owner_is_running(owner):
-    """Whether the job that claimed a network is still in the queue."""
-    if owner.startswith('local'):
+dead = set()  # jobs known to have ended
+
+
+def is_running(owner):
+    """Whether another job is still in the queue."""
+    if owner in dead:
         return False
     out = subprocess.run(['squeue', '-h', '-j', owner], capture_output=True, text=True)
-    return bool(out.stdout.strip())
+    if not out.stdout.strip():
+        dead.add(owner)
+    return owner not in dead
+
+
+def others(name):
+    """Running jobs, other than this one, that hold a lock on a network."""
+    found = []
+    for lock in lock_dir.glob(f'{name}.*.lock'):
+        owner = lock.name[len(name) + 1:-len('.lock')]
+        if owner != job and not owner.startswith('local') and is_running(owner):
+            found.append(owner)
+    return found
 
 
 def claim(name):
-    """Claim a network for this job; False if this or another running job already has it."""
-    lock = lock_dir/f'{name}.lock'
-    if lock.exists():
-        owner = lock.read_text().strip()
-        if owner == job or owner_is_running(owner):
-            return False
-        try:
-            lock.rename(lock_dir/f'{name}.stale_{owner}_{rank}')  # only one task can win this
-        except FileNotFoundError:
-            return False
+    """Claim a network for this job; False if this or another running job already has it.
+
+    The lock is the file <name>.<job>.lock. Creating it is atomic, so one task of a job gets it,
+    and locks of ended jobs are ignored and never renamed. (Before, one lock file per network was
+    written after it was created and renamed when stale; tasks that read it in between both
+    claimed the network.) Two jobs that start a network at the same instant both leave it.
+    """
+    if others(name):
+        return False
+    lock = lock_dir/f'{name}.{job}.lock'
     try:
-        with open(lock, 'x') as f:
-            f.write(job)
+        lock.touch(exist_ok=False)
     except FileExistsError:
+        return False
+    if others(name):  # each job looks after making its lock, so at least one sees the other
+        lock.unlink()
         return False
     return True
 

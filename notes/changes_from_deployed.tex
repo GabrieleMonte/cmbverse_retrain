@@ -1,0 +1,96 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage[table]{xcolor}
+\usepackage[colorlinks=true,citecolor=blue,urlcolor=blue]{hyperref}
+
+\definecolor{tabblue}{RGB}{31, 119, 180}
+\newcommand{\GM}[1]{{\color{tabblue}\bf GM: #1}}   % open item
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\group}[1]{\addlinespace[4pt]\multicolumn{4}{l}{\textit{#1}}\\\addlinespace[2pt]}
+
+\title{\texttt{CMBverse} emulators: choices that differ from the deployed networks}
+\author{}
+\date{December 29, 2026}
+
+\begin{document}
+\maketitle
+
+In this note, we summarize the choices made in the retraining of the \texttt{CMBverse} emulators
+that differ from those adopted for the networks currently deployed on the website, which were
+trained by Chase. We collect the comparison in Table~\ref{tab:choices}, where the entries for the
+deployed networks follow the description in the handoff notes. We verified three of them directly
+against the deployed models, namely the multipole grids, the lensing settings and the layout of
+the network outputs. Most of the changes act on the training recipe. In contrast, the two changes
+to the lensing calculation in \texttt{CLASS} modify the spectra themselves, so that the deployed
+and the new networks are not expected to agree at high multipoles even where both are accurate.
+
+We train all 26 networks in full single precision, which is the last entry of the training block
+in Table~\ref{tab:choices}. A first set of networks, trained on December 28 and 29, 2026 with the
+default reduced precision of the GPUs, is superseded by the present one. In a test on six of the
+networks, the change to full precision lowered the validation loss by $9\%$, $24\%$ and $38\%$ for
+three of them and left the other three unchanged to within $4\%$, at the cost of epochs that are
+roughly $50\%$ longer.
+
+\begin{table}[t!]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.7cm} L L L@{}}
+\toprule
+Choice & Deployed networks & This work & Motivation \\
+\midrule
+\group{\texttt{CLASS} spectra}
+Lensing potential & linear, \code{l\_max\_scalars = 4030} & halofit,
+  \code{l\_max\_scalars = 6000}, \code{P\_k\_max\_1/Mpc = 30} & non-linear lensing; the lensed
+  spectra at $\ell \leq 4030$ receive power from higher multipoles \\
+Lensing method & \texttt{CLASS} default (fast) & \code{accurate\_lensing = 1} & the fast method
+  produces jumps at high $\ell$, reaching $29\%$ in TT above $\ell = 2500$ at
+  $H_0 = 130\,{\rm km\,s^{-1}\,Mpc^{-1}}$ \\
+Multipole grid & 115 or 123 nodes, spacing 100 above $\ell = 2500$ & 146 nodes: every $\ell$ up to
+  31, spacing 40 above $\ell = 2476$ & resolves the reionization bump and the damping tail \\
+Failed runs & kept in the training set & detected, rerun up to three times, then removed &
+  25 of the 493{,}500 models removed, in addition to one model with $H_0 < 0$ and one with an
+  unstable halofit result that passed the automatic checks \\
+\group{Training}
+Data split & corners of the parameter box mostly excluded from training & fixed random
+  $80/10/10$ split, with separate test sets & the corners are trained on, and the accuracy is
+  measured on models never used in training \\
+Optimizer & AMSGrad, $\epsilon = 10^{-4}$, max-norm 5 & Adam, $\epsilon = 10^{-7}$, no max-norm &
+  validation loss lower by factors of 2.2 to 5.1 in a two-hour test on the home-page networks \\
+Learning rate & constant $10^{-4}$ & $10^{-4}$, $10^{-5}$ and $10^{-6}$ in sequence & finer fit in
+  the final stages \\
+Stopping & fixed number of epochs & each stage ends when the smoothed validation loss improves by
+  less than $3\%$ over 1000 epochs & between roughly 4{,}900 and 14{,}400 epochs, depending on the
+  network \\
+Retained weights & epoch of lowest training loss & epoch of lowest validation loss & the selection
+  does not depend on the training set \\
+Arithmetic & \GM{precision used for the deployed networks?} & full single precision
+  (TensorFloat-32 disabled) & the default mode of the A100 GPUs keeps about three digits in matrix
+  products; for the \texttt{geo} TE network the loss in batches of 512 reads $0.030$ in place of
+  $0.0028$ \\
+\group{Networks and selection}
+Derived parameters & additional outputs of the TT network & separate network, appended to the TT
+  output at export & the spectra and the parameters no longer share one loss \\
+Parameters held fixed on a page & outputs of the TT network & returned as constants when their
+  relative spread in the training set is below $10^{-5}$ ($A_s$, $Y_{\rm He}$, $N_{\rm eff}$,
+  $100\,\theta_s$) & fitting the numerical scatter of $\theta_s$ made the other parameters about
+  50 times less accurate \\
+Seeds, home page & \GM{number of seeds for the deployed networks?} & three per spectrum, the one
+  with the lowest validation loss is exported & quantifies the dependence on the initialization
+  and provides a better network \\
+\bottomrule
+\end{tabularx}
+\caption{Choices adopted in the retraining of the \texttt{CMBverse} emulators that differ from
+those of the deployed networks, grouped into the settings of the \texttt{CLASS} spectra (top), the
+training procedure (middle), and the structure and selection of the networks (bottom). The
+following quantities are common to both sets of networks: the parameter ranges, the number of
+training models, the architecture (six hidden layers of 512 nodes with the Alsing activation
+function), the loss, the batch size of 512 and the gradient clipping. Entries marked in
+\textcolor{tabblue}{blue} are not specified in the handoff notes and remain to be confirmed.}
+\label{tab:choices}
+\end{table}
+
+\end{document}

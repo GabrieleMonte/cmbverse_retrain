@@ -29,6 +29,11 @@ import tensorflow as tf
 import settings as st
 from emulator import Emulator
 
+# On A100 GPUs TensorFlow multiplies matrices in TensorFloat-32 by default, which keeps about
+# three digits. That noise was larger than the errors being fitted: in batches of 512 the geo TE
+# loss read 0.030 where full precision gives 0.0028, and training stopped improving early.
+tf.config.experimental.enable_tensor_float_32_execution(False)
+
 # ---- configuration ---------------------------------------------------------
 SPLIT_SEED = 12345
 BATCH = 512
@@ -71,10 +76,17 @@ def split_indices(n):
     return order[n_val:n_fit], order[:n_val], order[n_fit:]
 
 
-def scale(values):
+FIXED = 1e-5  # a derived parameter whose relative spread is below this is treated as constant
+
+
+def varies(values, tol=1e-9):
+    """Which columns differ between models by more than rounding (relative spread above tol)."""
+    return values.std(axis=0) > tol*np.abs(values.mean(axis=0)) + 1e-300
+
+
+def scale(values, tol=1e-9):
     """Mean and standard deviation; columns that do not vary get std = 1."""
-    mean, std = values.mean(axis=0), values.std(axis=0)
-    return mean, np.where(std > 1e-9*np.abs(mean) + 1e-300, std, 1.0)
+    return values.mean(axis=0), np.where(varies(values, tol), values.std(axis=0), 1.0)
 
 
 def stage_is_finished(val, stage_start):
@@ -113,8 +125,16 @@ def main():
     i_train, i_val, i_test = split_indices(len(x))
     z = np.log(y) if mode == 'log' else y
     x_mean, x_std = scale(x[i_train])
-    y_mean, y_std = scale(z[i_train])  # training rows only
+    tol = FIXED if args.target == 'derived' else 1e-9
+    y_mean, y_std = scale(z[i_train], tol)  # training rows only
     scalings = dict(x_mean=x_mean, x_std=x_std, y_mean=y_mean, y_std=y_std)
+    if args.target == 'derived':
+        # A parameter that is the same in every model is returned as that value. With std = 1 the
+        # network's error, about 1e-5, was added to it: harmless for YHe, not for A_s = 2.1e-9.
+        # The same holds for 100*theta_s where it is held fixed (neutrino, mnu): CLASS returns it
+        # with a scatter of 7e-7. Scaled by that scatter it was noise that dominated the loss, and
+        # the other parameters came out 50 times less accurate than on the other pages.
+        scalings['y_std'] = np.where(varies(z[i_train], tol), y_std, 0.0)
     z = ((z - y_mean)/y_std).astype(np.float32)
     x = x.astype(np.float32)
 

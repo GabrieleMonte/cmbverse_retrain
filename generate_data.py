@@ -48,6 +48,8 @@ def check_model(D, der, params):
         return '|TE| > sqrt(TT*EE)'
     if not der['z_reio'] > 0:  # CLASS occasionally returns a model without reionisation
         return f'no reionisation: z_reio = {der["z_reio"]}'
+    if not der.get('H0', 1) > 0:  # the theta_s search can return -H0; sigma8 is then wrong too
+        return f'unphysical H0 = {der["H0"]}'
     target = params.get('100*theta_s')
     if target is not None and abs(der['100*theta_s'] - target) > THETA_TOL:
         return f'100*theta_s = {der["100*theta_s"]} missed its target {target}'

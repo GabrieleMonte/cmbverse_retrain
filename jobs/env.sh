@@ -24,3 +24,8 @@ else
     export LD_LIBRARY_PATH=${CMBVERSE_CUDNN:-$WORK/cmbverse_cudnn}/nvidia/cudnn/lib:$LD_LIBRARY_PATH
     export XLA_FLAGS=--xla_gpu_cuda_data_dir=$TACC_CUDA_DIR
 fi
+# CUDA keeps a cache of compiled kernels in ~/.nv and locks its index file. Home is on NFS, and on
+# node c301-003 that lock never returned: training hung at startup with the GPU memory taken
+# (jobs 3714836 and 3723575). Keep the cache on the node's own disk.
+export CUDA_CACHE_PATH=/tmp/$USER-cuda-cache
+mkdir -p $CUDA_CACHE_PATH
