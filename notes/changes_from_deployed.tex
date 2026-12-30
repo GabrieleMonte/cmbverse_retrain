@@ -56,7 +56,7 @@ Lensing method & \texttt{CLASS} default (fast) & \code{accurate\_lensing = 1} & 
 Multipole grid & 115 or 123 nodes, spacing 100 above $\ell = 2500$ & 146 nodes: every $\ell$ up to
   31, spacing 40 above $\ell = 2476$ & resolves the reionization bump and the damping tail \\
 Failed runs & kept in the training set & detected, rerun up to three times, then removed &
-  25 of the 493{,}500 models removed, in addition to one model with $H_0 < 0$ and one with an
+  25 of roughly 500{,}000 models removed, in addition to one model with $H_0 < 0$ and one with an
   unstable halofit result that passed the automatic checks \\
 \group{Training}
 Data split & corners of the parameter box mostly excluded from training & fixed random
@@ -92,8 +92,7 @@ those of the deployed networks, grouped into the settings of the \texttt{CLASS} 
 training procedure (middle), and the structure and selection of the networks (bottom). The
 following quantities are common to both sets of networks: the parameter ranges, the number of
 training models, the architecture (six hidden layers of 512 nodes with the Alsing activation
-function), the loss, the batch size of 512 and the gradient clipping. Entries marked in
-\textcolor{tabblue}{blue} are not specified in the handoff notes and remain to be confirmed.}
+function), the loss, the batch size of 512 and the gradient clipping.}
 \label{tab:choices}
 \end{table}
 
