@@ -110,6 +110,10 @@ its modules need.
 
 **8. Convert for the website** (on any machine, in a separate environment with these exact versions)
 
+The models of the full-precision retraining (Dec 29, 2026) are in `export/` of this repository, as
+`export.py` wrote them: 15 SavedModels and five meta files, 100 MB. This step can therefore start
+from a clone, with no access to TACC. The home page uses seed 3 for TT and seed 1 for TE and EE.
+
     python3 -m venv ~/tfjs-convert-env && source ~/tfjs-convert-env/bin/activate
     pip install "setuptools<81" tensorflow==2.15.1 tensorflow-decision-forests==1.8.1 \
         tensorflowjs==4.15.0 jax==0.4.20 jaxlib==0.4.20
