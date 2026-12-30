@@ -19,6 +19,7 @@ activation, as in CONNECT (Nygaard et al., arXiv:2205.15726).
 | Derived parameters | extra outputs of the TT network | own network, joined to TT at export |
 | Fixed derived parameters | outputs of the network | returned as the constant (relative spread below 1e-5) |
 | Arithmetic | not recorded | full single precision: TensorFloat-32, the A100 default, is turned off |
+| Seeds, home page | one per spectrum | three per spectrum, lowest validation loss exported |
 
 Unchanged: parameter ranges, number of models, network size, loss, batch size, gradient clipping.
 

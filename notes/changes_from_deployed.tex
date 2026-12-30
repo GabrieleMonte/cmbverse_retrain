@@ -71,7 +71,7 @@ Stopping & fixed number of epochs & each stage ends when the smoothed validation
   network \\
 Retained weights & epoch of lowest training loss & epoch of lowest validation loss & the selection
   does not depend on the training set \\
-Arithmetic & \GM{precision used for the deployed networks?} & full single precision
+Arithmetic & not recorded & full single precision
   (TensorFloat-32 disabled) & the default mode of the A100 GPUs keeps about three digits in matrix
   products; for the \texttt{geo} TE network the loss in batches of 512 reads $0.030$ in place of
   $0.0028$ \\
@@ -82,7 +82,7 @@ Parameters held fixed on a page & outputs of the TT network & returned as consta
   relative spread in the training set is below $10^{-5}$ ($A_s$, $Y_{\rm He}$, $N_{\rm eff}$,
   $100\,\theta_s$) & fitting the numerical scatter of $\theta_s$ made the other parameters about
   50 times less accurate \\
-Seeds, home page & \GM{number of seeds for the deployed networks?} & three per spectrum, the one
+Seeds, home page & one per spectrum & three per spectrum, the one
   with the lowest validation loss is exported & quantifies the dependence on the initialization
   and provides a better network \\
 \bottomrule
