@@ -32,7 +32,11 @@ in Table~\ref{tab:choices}. A first set of networks, trained on December 28 and 
 default reduced precision of the GPUs, is superseded by the present one. In a test on six of the
 networks, the change to full precision lowered the validation loss by $9\%$, $24\%$ and $38\%$ for
 three of them and left the other three unchanged to within $4\%$, at the cost of epochs that are
-roughly $50\%$ longer.
+roughly $50\%$ to $60\%$ longer. After this retraining, we identified a second model with an
+unstable halofit result, whose TT spectrum is off by $9\%$ above $\ell = 3900$; it belongs to the
+validation set of the home-page networks, so that no network was fitted to it, while it accounts
+for $62\%$ and $70\%$ of the validation loss reported for the home-page TT and TE networks,
+respectively.
 
 \begin{table}[t!]
 \centering
@@ -63,7 +67,7 @@ Optimizer & AMSGrad, $\epsilon = 10^{-4}$, max-norm 5 & Adam, $\epsilon = 10^{-7
 Learning rate & constant $10^{-4}$ & $10^{-4}$, $10^{-5}$ and $10^{-6}$ in sequence & finer fit in
   the final stages \\
 Stopping & fixed number of epochs & each stage ends when the smoothed validation loss improves by
-  less than $3\%$ over 1000 epochs & between roughly 4{,}900 and 14{,}400 epochs, depending on the
+  less than $3\%$ over 1000 epochs & between roughly 4{,}800 and 17{,}800 epochs, depending on the
   network \\
 Retained weights & epoch of lowest training loss & epoch of lowest validation loss & the selection
   does not depend on the training set \\

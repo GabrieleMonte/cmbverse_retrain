@@ -81,18 +81,20 @@ seconds per epoch. If Adam is worse, add `--optimizer amsgrad` to the lines of `
 
 Result: Adam was better in all three. Final validation loss for TT, TE, EE: 2.2e-4, 6.4e-4, 2.1e-4
 with Adam and 6.8e-4, 1.4e-3, 1.1e-3 with AMSGrad, so `tasks_all.txt` was left as it is. One epoch
-of an `lcdm` network takes 0.25 s on one A100.
+of an `lcdm` network takes 0.25 s on one A100 in the default reduced precision.
 
 **6. Train everything**
 
     sbatch jobs/train.slurm jobs/tasks_all.txt
 
 Submit again if the job ends before every network is `DONE`. Finished networks are skipped and the
-others continue where they stopped. All 26 networks took 56 minutes on 4 nodes; the longest single
-network (`lcdm te`) also took 56 minutes.
-These times, the step 5 result and the accuracy numbers under "Known limits" are from the first
-training (Dec 28-29, 2026), which ran in the GPU's default reduced precision. All networks were
-then retrained in full precision, where an epoch takes about 50% longer.
+others continue where they stopped. All 26 networks took 2 hours 8 minutes on 2 nodes (724
+GPU-minutes); the longest single network (`lcdm te`, seed 3) took 80 minutes. One epoch of an `lcdm`
+network takes 0.40 s.
+The step 5 test and a first training of all networks (Dec 28-29, 2026) ran in the GPU's default
+reduced precision, where an epoch is faster. All networks were then retrained from scratch in full
+precision (Dec 29); the times in this step and the accuracy numbers under "Known limits" are from
+that retraining.
 
 **7. Evaluate and export** (after `source jobs/env.sh`)
 
@@ -148,21 +150,31 @@ CLASS settings in `settings.py`. Inputs and derived parameters keep their presen
 - The 2,000-model pilot was run before `accurate_lensing` was added.
 - The home-page TE network is fitted to TE itself, not to a logarithm, so models with a small
   amplitude are fitted less well. As a fraction of the model's own largest |TE|, the largest error
-  is 0.07% (median) and 0.6% (worst) for uniform test models, and 1.2% and 25% at the 64 corners.
-  372 of the 4,064 test models, nearly all with ln(10^10 A_s) below 1.65, are off by more than
+  is 0.06% (median) and 0.6% (worst) for uniform test models, and 1.1% and 16% at the 64 corners.
+  361 of the 4,064 test models, 320 of them with ln(10^10 A_s) below 1.65, are off by more than
   five cosmic variances at some multipole.
 - In the `lcdm` derived parameters, the percent error of Omega_Lambda is meaningless near
-  Omega_Lambda = 0; the median error is 0.006%.
+  Omega_Lambda = 0; the median error is 0.004%.
 - The `mnu` derived parameters are fitted less closely than the data allow: sigma8 is off by 0.02%
   (median) and 0.27% (worst, at M_nu = 0), while the CLASS values scatter by less than 0.001%.
   That set has 9,599 training models, so an epoch is 18 steps against 78 or more elsewhere.
 - One `lcdm` model passed every check in `generate_data.py` and is still wrong: row 35 of the draw,
   inputs [0.0271, -4.908, 0.5934, 3.3395, 0.8461, 0.1182]. Halofit is unstable there (PP at
   ell = 4030 is 3e-12, against 3e-21 for its neighbours; an input change of 1e-7 gives a different
-  wrong answer). `merge_data.py` drops it by name (`WRONG`). No other training or test model of
-  any page is missed by its network by more than 10% above ell = 30, bar one `lcdm` test model at
-  13% in EE. CLASS is not reliable near that point (log10 omega_cdm below about -4.8), whatever the
-  networks return there.
+  wrong answer). `merge_data.py` drops it by name (`WRONG`). CLASS is not reliable near that point
+  (log10 omega_cdm below about -4.8), whatever the networks return there.
+- A second, milder model of the same kind was found after the retraining and is still in
+  `lcdm.npz`: row 282070 of the draw (row 282053 of the file), inputs [0.0248, -4.952, 0.6716,
+  3.7473, 1.1227, 0.1140]. Its TT is 9% off above ell = 3900 and PP at ell = 4030 is 2e-16; an
+  input change of 1e-7 changes TT by a factor of 16. It is in the validation part, so no network
+  was fitted to it, but it carries 62% and 70% of the validation loss logged for the home-page TT
+  and TE networks: without it these are 8.1e-6 and 1.9e-4, close to the test losses 7.7e-6 and
+  1.3e-4. The chosen seeds are the same with or without it, and the kept weights beat the
+  last-epoch weights on the test part in all nine networks. Add it to `WRONG` before training
+  again; removing a model changes the whole split.
+- Apart from that model, no `lcdm` training model is missed by the retrained networks by more than
+  1.1% in TT or 3.1% in EE above ell = 30, and no model of the other training sets or of any test
+  set has a lensing tail out of line with its neighbours.
 - TE is trained on absolute values, so it is less accurate for small A_s.
 - The B-mode table on the tensor page is not made here. It uses HMcode-2020, not halofit. HMcode
   cannot be used for the training set: it returned NaN at 9 of the 44 box corners tested, all with
